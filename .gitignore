@@ -1,0 +1,15 @@
+# OAuth credentials — never commit these
+credentials.json
+token.json
+.env
+
+# Generated output
+summaries/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
