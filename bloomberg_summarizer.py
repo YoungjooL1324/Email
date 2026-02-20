@@ -37,9 +37,33 @@ LOGS_DIR = Path(__file__).parent / "logs"
 
 
 def authenticate_gmail():
-    """Authenticate with Gmail API using OAuth2. Opens browser on first run."""
-    creds = None
+    """Authenticate with Gmail API.
 
+    Two modes:
+    - GitHub Actions / headless: reads GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET,
+      and GMAIL_REFRESH_TOKEN from environment variables.
+    - Local first-run: uses credentials.json + token.json file flow.
+      Run generate_gmail_token.py once to get the three env-var values above.
+    """
+    # --- Headless / CI mode (GitHub Actions) ---
+    refresh_token = os.getenv("GMAIL_REFRESH_TOKEN")
+    client_id = os.getenv("GMAIL_CLIENT_ID")
+    client_secret = os.getenv("GMAIL_CLIENT_SECRET")
+
+    if refresh_token and client_id and client_secret:
+        creds = Credentials(
+            token=None,
+            refresh_token=refresh_token,
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=client_id,
+            client_secret=client_secret,
+            scopes=SCOPES,
+        )
+        creds.refresh(Request())
+        return build("gmail", "v1", credentials=creds)
+
+    # --- Local file-based mode ---
+    creds = None
     if TOKEN_FILE.exists():
         creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
 
@@ -49,11 +73,12 @@ def authenticate_gmail():
         else:
             if not CREDENTIALS_FILE.exists():
                 raise FileNotFoundError(
-                    "credentials.json not found. Download it from Google Cloud Console:\n"
-                    "  1. Go to https://console.cloud.google.com\n"
-                    "  2. Create a project and enable the Gmail API\n"
-                    "  3. Create OAuth 2.0 credentials (Desktop App)\n"
-                    "  4. Download and save as credentials.json in this directory"
+                    "No Gmail credentials found.\n"
+                    "Option A (recommended): run generate_gmail_token.py to get\n"
+                    "  GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET / GMAIL_REFRESH_TOKEN\n"
+                    "  and set them as environment variables or GitHub Secrets.\n"
+                    "Option B: download credentials.json from Google Cloud Console\n"
+                    "  and place it in this directory for the interactive OAuth flow."
                 )
             flow = InstalledAppFlow.from_client_secrets_file(
                 str(CREDENTIALS_FILE), SCOPES

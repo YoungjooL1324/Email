@@ -1,0 +1,46 @@
+name: Bloomberg Daily Summary
+
+# Runs every day at 10pm UTC.
+# Adjust the cron time for your timezone:
+#   10pm ET  = "0 2 * * *"   (UTC-4 summer / UTC-5 winter → use "0 3 * * *" in winter)
+#   10pm PT  = "0 5 * * *"   (UTC-7 summer / UTC-8 winter → use "0 6 * * *" in winter)
+#   10pm GMT = "0 22 * * *"
+on:
+  schedule:
+    - cron: "0 22 * * *"
+  workflow_dispatch: # Allow manual runs from the Actions tab
+
+jobs:
+  summarize:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Needed to commit summaries back to the repo
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Bloomberg summarizer
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+          GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+          GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+        run: python bloomberg_summarizer.py
+
+      - name: Commit summary to repository
+        run: |
+          git config user.name "Bloomberg Summarizer"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add summaries/
+          # Only commit if there's actually something new
+          git diff --staged --quiet || git commit -m "Bloomberg summary $(date -u +%Y-%m-%d)"
+          git push
